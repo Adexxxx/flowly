@@ -217,7 +217,6 @@ def join_board(invite_code):
 
     return redirect(f'/board/{board.id}')
 
-
 # Пользователи доски
 @app.route('/board_users/<int:board_id>', methods=['GET', 'POST'])
 @login_required
