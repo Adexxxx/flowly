@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>Участники доски: {{ board.title }}</h2>
+
+</form>
+
+{% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<ul>
+    {% for user in board.users %}
+        <li>
+            {{ user.name }} — {{ user.email }}
+
+            {% if user.id == board.leader_id %}
+                <strong>(Владелец)</strong>
+            {% else %}
+                <span>(Участник)</span>
+            {% endif %}
+        </li>
+    {% endfor %}
+</ul>
+
+<a href="{{ url_for('board', board_id=board.id) }}" class="btn btn-secondary mt-3">
+    Назад
+</a>
+
+{% endblock %}

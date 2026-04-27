@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}{{ board.title }}{% endblock %}
+
+{% block content %}
+
+<h2>{{ board.title }}</h2>
+
+<a href="{{ url_for('board_canvas', board_id=board.id) }}"
+   class="btn btn-primary mb-3">
+    Перейти к заметкам
+</a>
+
+<a href="{{ url_for('board_users', board_id=board.id) }}" class="btn btn-outline-primary mb-3">
+    Участники
+</a>
+
+<hr>
+
+<h4>Задачи</h4>
+{% if current_user.id == board.leader_id %}
+    <button class="btn btn-success mb-3" data-bs-toggle="modal" data-bs-target="#addTaskModal">
+        + Добавить задачу
+    </button>
+{% endif %}
+
+<div class="modal fade" id="addTaskModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+
+      <form method="post" enctype="multipart/form-data"
+            action="{{ url_for('add_task', board_id=board.id) }}">
+
+        <div class="modal-header">
+          <h5 class="modal-title">Создать задачу</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="modal-body">
+
+            <div class="mb-3">
+                <label>Название</label>
+                <input type="text" name="title" class="form-control" required>
+            </div>
+
+            <div class="mb-3">
+                <label>Описание</label>
+                <textarea name="description" class="form-control"></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label>Кому доступна задача</label>
+                <select name="user_id" multiple class="form-control">
+                    {% for user in board.users %}
+                        <option value="{{ user.id }}">{{ user.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label>Файлы</label>
+
+                <div id="file-container-add">
+                    <input type="file" name="files" class="form-control mb-2">
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-success">Создать</button>
+        </div>
+
+      </form>
+
+    </div>
+  </div>
+</div>
+
+{% if tasks %}
+
+{% set statuses = {
+    'todo': 'Запланировано',
+    'in_progress': 'В работе',
+    'done': 'Готово'
+} %}
+
+<div class="row">
+
+{% for status, title in statuses.items() %}
+<div class="col-md-4">
+
+    <h5 class="text-center">{{ title }}</h5>
+
+    {% for task in tasks if task.status == status %}
+    <div class="card mb-3 p-2">
+        {% if task.user.id == current_user.id %}
+            <span class="badge bg-primary">👤 Ты</span>
+        {% else %}
+            {% if task.user_id == 0 %}
+                <span class="badge bg-primary">👤 Все</span>
+            {% else %}
+                <span class="badge bg-secondary">👤 {{ task.user.name }}</span>
+            {% endif %}
+        {% endif %}
+        <h6>{{ task.title }}</h6>
+        <p>{{ task.description }}</p>
+
+        <div class="mb-2">
+            {% for s, label in statuses.items() %}
+            <a href="{{ url_for('update_task_status', task_id=task.id, status=s) }}"
+               class="btn btn-sm
+               {% if task.status == s %}
+                   btn-secondary disabled
+               {% else %}
+                   btn-outline-secondary
+               {% endif %}">
+                {{ label }}
+            </a>
+            {% endfor %}
+        </div>
+
+        {% if task.files %}
+        <div class="mb-2">
+            <small>Файлы:</small>
+            <ul>
+                {% for file in task.files %}
+                <li>
+                    <a href="{{ url_for('download_file', filename=file.filename) }}">
+                        {{ file.original_name }}
+                    </a>
+                    
+                    {% if current_user.id == board.leader_id %}                        
+                        <a href="{{ url_for('delete_file', file_id=file.id) }}"
+                        class="btn btn-sm btn-danger ms-2"
+                        onclick="return confirm('Удалить файл?')">
+                            ✕
+                        </a>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        {% if current_user.id == board.leader_id %}                        
+            <div>
+                <button class="btn btn-warning btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#editTaskModal{{ task.id }}">
+                    Редактировать
+                </button>
+
+                <a href="{{ url_for('delete_task', task_id=task.id) }}"
+                class="btn btn-danger btn-sm"
+                onclick="return confirm('Удалить задачу?')">
+                    Удалить
+                </a>
+            </div>
+        {% endif %}
+
+    </div>
+
+    <div class="modal fade" id="editTaskModal{{ task.id }}" tabindex="-1">
+      <div class="modal-dialog">
+        <div class="modal-content">
+
+          <form method="post" enctype="multipart/form-data"
+                action="{{ url_for('edit_task', task_id=task.id) }}">
+
+            <div class="modal-header">
+              <h5 class="modal-title">Редактировать задачу</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+
+                <div class="mb-3">
+                    <label>Название</label>
+                    <input type="text" name="title" class="form-control"
+                           value="{{ task.title }}">
+                </div>
+
+                <div class="mb-3">
+                    <label>Описание</label>
+                    <textarea name="description" class="form-control">{{ task.description }}</textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label>Кому доступна задача</label>
+                    <select name="user_id" multiple class="form-control">
+                        {% for user in board.users %}
+                            <option value="{{ user.id }}">{{ user.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {% if task.files %}
+                <div class="mb-3">
+                    <label>Текущие файлы:</label>
+                    <ul>
+                        {% for file in task.files %}
+                        <li>
+                            <a href="{{ url_for('download_file', filename=file.filename) }}">
+                                {{ file.original_name }}
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label>Добавить файлы</label>
+
+                    <div id="file-container-{{ task.id }}">
+                        <input type="file" name="files" class="form-control mb-2">
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+              <button type="submit" class="btn btn-success">Сохранить</button>
+            </div>
+
+          </form>
+
+        </div>
+      </div>
+    </div>
+
+    {% endfor %}
+
+</div>
+{% endfor %}
+
+</div>
+
+{% else %}
+<p>Пока нет задач</p>
+{% endif %}
+
+<a href="{{ url_for('boards') }}" class="btn btn-secondary mt-3">
+    Назад к доскам
+</a>
+
+<script>
+function addFileInput(id) {
+    let container;
+
+    if (id === 'add') {
+        container = document.getElementById("file-container-add");
+    } else {
+        container = document.getElementById("file-container-" + id);
+    }
+
+    const input = document.createElement("input");
+    input.type = "file";
+    input.name = "files";
+    input.className = "form-control mb-2";
+
+    container.appendChild(input);
+}
+</script>
+
+{% endblock %}

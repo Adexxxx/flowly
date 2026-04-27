@@ -1,0 +1,7 @@
+/.vscode
+/.venv
+/.DS_Store
+/.idea
+/data/__pycache__
+/forms/__pycache__
+.DS_Store
